@@ -1,0 +1,19 @@
+
+{
+  "name": "My Day",
+  "short_name": "My Day",
+  "description": "Plan your day, pray, and make progress.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f8eff8",
+  "theme_color": "#302542",
+  "icons": [
+    {
+      "src": "/my-day-icon.png",
+      "sizes": "1254x1254",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

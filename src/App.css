@@ -564,3 +564,228 @@ button {
   overflow-wrap: anywhere;
 }
 
+/* THEME SETTINGS */
+.topbar {
+  align-items: center;
+}
+
+.theme-setting {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #dceaf4;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.theme-setting select {
+  padding: 9px 12px;
+  border: 1px solid #6689a5;
+  border-radius: 12px;
+  background: #263b50;
+  color: #edf4f8;
+  cursor: pointer;
+}
+
+.theme-pastel {
+  color: #51415f;
+}
+
+body:has(.theme-pastel) {
+  background:
+    radial-gradient(ellipse at 15% 5%, #f8dce9 0%, transparent 40%),
+    radial-gradient(ellipse at 90% 45%, #dce8fb 0%, transparent 38%),
+    #f8eff8;
+}
+
+.theme-pastel .brand-icon,
+.theme-pastel .date-pill,
+.theme-pastel .progress-card,
+.theme-pastel .task-section,
+.theme-pastel .task-form {
+  background: linear-gradient(135deg, #fff7fc, #e9e5fa) !important;
+  border-color: #d8c4e8 !important;
+  color: #51415f !important;
+}
+
+.theme-pastel .welcome {
+  background: linear-gradient(120deg, #f8dce9, #dedafa, #dceafa) !important;
+  border: 1px solid #e3cce9;
+  border-radius: 25px;
+  color: #51415f !important;
+}
+
+.theme-pastel .welcome h1,
+.theme-pastel .progress-heading h2,
+.theme-pastel .section-heading h2,
+.theme-pastel .task-section-title h3,
+.theme-pastel .task-form h3,
+.theme-pastel .task-name {
+  color: #51415f !important;
+}
+
+.theme-pastel .welcome p,
+.theme-pastel .eyebrow,
+.theme-pastel .progress-footer,
+.theme-pastel .task-section-title p,
+.theme-pastel .task-time,
+.theme-pastel .task-notes,
+.theme-pastel .footer,
+.theme-pastel .theme-setting {
+  color: #806b91 !important;
+}
+
+.theme-pastel .progress-number {
+  color: #a65f9b !important;
+}
+
+.theme-pastel .progress-track {
+  background: #e2d5ec !important;
+}
+
+.theme-pastel .progress-fill {
+  background: linear-gradient(90deg, #d88ebc, #9c9be0) !important;
+}
+
+.theme-pastel .task-item {
+  background: #fffaff !important;
+  border-color: #eadcf0 !important;
+}
+
+.theme-pastel .add-button,
+.theme-pastel .save-button {
+  background: linear-gradient(120deg, #bd8bc8, #8e91d0) !important;
+  color: white !important;
+}
+
+.theme-pastel .check-button {
+  border-color: #bd8bc8 !important;
+}
+
+.theme-pastel .check-button.checked {
+  background: #bd8bc8 !important;
+  border-color: #bd8bc8 !important;
+}
+
+.theme-pastel .task-form input,
+.theme-pastel .task-form select {
+  background: #fffaff !important;
+  color: #51415f !important;
+  border-color: #d8c4e8 !important;
+}
+
+.theme-pastel .edit-task-button,
+.theme-pastel .delete-task-button,
+.theme-pastel .cancel-button {
+  background: #e9def3 !important;
+  color: #604d73 !important;
+  border-color: #d4c0e5 !important;
+}
+
+.theme-pastel .theme-setting select {
+  background: #fff7fc;
+  color: #51415f;
+  border-color: #d8c4e8;
+}
+
+/* DARK THEME */
+.theme-dark {
+  color: #f2eafa;
+}
+
+body:has(.theme-dark) {
+  background:
+    radial-gradient(ellipse at 15% 5%, #38264f 0%, transparent 40%),
+    radial-gradient(ellipse at 90% 45%, #25213e 0%, transparent 38%),
+    #151326;
+}
+
+.theme-dark .brand-icon,
+.theme-dark .date-pill,
+.theme-dark .progress-card,
+.theme-dark .task-section,
+.theme-dark .task-form {
+  background: linear-gradient(135deg, #302542, #242039) !important;
+  border-color: #59456f !important;
+  color: #f2eafa !important;
+}
+
+.theme-dark .welcome {
+  background: linear-gradient(120deg, #38264f, #292440, #242d49) !important;
+  border: 1px solid #59456f;
+  border-radius: 25px;
+  color: #f2eafa !important;
+}
+
+.theme-dark .welcome h1,
+.theme-dark .progress-heading h2,
+.theme-dark .section-heading h2,
+.theme-dark .task-section-title h3,
+.theme-dark .task-form h3,
+.theme-dark .task-name {
+  color: #f2eafa !important;
+}
+
+.theme-dark .welcome p,
+.theme-dark .eyebrow,
+.theme-dark .progress-footer,
+.theme-dark .task-section-title p,
+.theme-dark .task-time,
+.theme-dark .task-notes,
+.theme-dark .footer,
+.theme-dark .theme-setting {
+  color: #c4b2d8 !important;
+}
+
+.theme-dark .progress-number {
+  color: #d4a9ef !important;
+}
+
+.theme-dark .progress-track {
+  background: #443451 !important;
+}
+
+.theme-dark .progress-fill {
+  background: linear-gradient(90deg, #a77bd1, #e1a9d8) !important;
+}
+
+.theme-dark .task-item {
+  background: #211c32 !important;
+  border-color: #514064 !important;
+}
+
+.theme-dark .add-button,
+.theme-dark .save-button {
+  background: linear-gradient(120deg, #8555ad, #a45e9d) !important;
+  color: white !important;
+}
+
+.theme-dark .check-button {
+  border-color: #bd91df !important;
+}
+
+.theme-dark .check-button.checked {
+  background: #bd91df !important;
+  border-color: #bd91df !important;
+}
+
+.theme-dark .task-form input,
+.theme-dark .task-form select {
+  background: #211c32 !important;
+  color: #f2eafa !important;
+  border-color: #59456f !important;
+}
+
+.theme-dark .edit-task-button,
+.theme-dark .delete-task-button,
+.theme-dark .cancel-button {
+  background: #443451 !important;
+  color: #f2eafa !important;
+  border-color: #69527f !important;
+}
+
+.theme-dark .theme-setting select {
+  background: #242039;
+  color: #f2eafa;
+  border-color: #59456f;
+}

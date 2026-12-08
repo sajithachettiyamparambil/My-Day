@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import './App.css'
 
+type Theme = 'pastel' | 'smoky-blue' | 'dark'
+
 type Task = {
   id: number
   title: string
@@ -43,6 +45,14 @@ const [newNotes, setNewNotes] = useState('')
   const [newSection, setNewSection] = useState('Morning')
   const [showForm, setShowForm] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
+  const [theme, setTheme] = useState<Theme>(() => {
+    const saved = localStorage.getItem('my-day-theme')
+    return saved === 'pastel' || saved === 'dark' || saved === 'smoky-blue' ? saved : 'smoky-blue'
+  })
+
+  useEffect(() => {
+    localStorage.setItem('my-day-theme', theme)
+  }, [theme])
 useEffect(() => {
   localStorage.setItem('daily-routine-tasks', JSON.stringify(tasks))
 }, [tasks])
@@ -126,7 +136,7 @@ setNewNotes(task.notes || '')
   }
 
   return (
-    <main className="app">
+    <main className={`app theme-${theme}`}>
       <div className="background-stars">✦　·　✧　　　✦　·　✧</div>
 
       <header className="topbar">
@@ -135,6 +145,14 @@ setNewNotes(task.notes || '')
           <span>My Day</span>
         </div>
         <span className="date-pill">📅 {today}</span>
+        <label className="theme-setting">
+          <span>Theme</span>
+          <select value={theme} onChange={event => setTheme(event.target.value as Theme)}>
+            <option value="pastel">Pastel</option>
+            <option value="smoky-blue">Smoky Blue</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
       </header>
 
       <section className="welcome">
