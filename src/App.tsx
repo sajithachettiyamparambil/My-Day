@@ -65,14 +65,35 @@ useEffect(() => {
     day: 'numeric',
   })
 
-  function toggleTask(id: number) {
+   function toggleTask(id: number) {
+    const task = tasks.find(task => task.id === id)
+
+    if (task && !task.done) {
+      const audioContext = new AudioContext()
+      const oscillator = audioContext.createOscillator()
+      const gain = audioContext.createGain()
+
+      oscillator.type = 'sine'
+      oscillator.frequency.setValueAtTime(1100, audioContext.currentTime)
+      gain.gain.setValueAtTime(0.12, audioContext.currentTime)
+      gain.gain.exponentialRampToValueAtTime(
+        0.001,
+        audioContext.currentTime + 0.12
+      )
+
+      oscillator.connect(gain)
+      gain.connect(audioContext.destination)
+      oscillator.start()
+      oscillator.stop(audioContext.currentTime + 0.12)
+      oscillator.onended = () => audioContext.close()
+    }
+
     setTasks(current =>
       current.map(task =>
         task.id === id ? { ...task, done: !task.done } : task
       )
     )
   }
-
   function openAddForm() {
     setEditingTaskId(null)
     setNewTask('')
