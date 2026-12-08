@@ -10,8 +10,9 @@ type Task = {
   section: string
   done: boolean
   notes?: string
+  repeat?: 'daily' | 'weekly' | 'selected'
+  days?: number[]
 }
-
 const initialTasks: Task[] = [
   { id: 1, title: 'Wake up & make my bed', time: '06:00', section: 'Morning', done: true },
   { id: 2, title: 'Morning prayer & reflection', time: '06:15', section: 'Morning', done: false },
@@ -30,19 +31,81 @@ const sections = [
   { name: 'Night', icon: '🌙', subtitle: 'End your day peacefully' },
 ]
 
-function App() {
-  const [tasks, setTasks] = useState<Task[]>(() => {
+function getLocalDateKey() {
+  const date = new Date()
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+function loadTasksForToday(): Task[] {
   try {
-    const savedTasks = localStorage.getItem('daily-routine-tasks')
-    return savedTasks ? JSON.parse(savedTasks) as Task[] : initialTasks
+    const today = getLocalDateKey()
+    const saved = localStorage.getItem('daily-routine-tasks')
+
+    if (!saved) {
+      localStorage.setItem('daily-routine-current-date', today)
+      return initialTasks.map(task => ({ ...task, done: false }))
+    }
+
+    const savedTasks = JSON.parse(saved) as Task[]
+    const lastDate = localStorage.getItem('daily-routine-current-date')
+
+    if (lastDate !== today) {
+      let history: Record<string, { id: number; title: string }[]> = {}
+
+      try {
+        history = JSON.parse(
+          localStorage.getItem('daily-routine-completion-history') || '{}'
+        )
+      } catch {
+        history = {}
+      }
+
+      const completedYesterday = savedTasks
+        .filter(task => task.done)
+        .map(task => ({ id: task.id, title: task.title }))
+
+      if (completedYesterday.length) {
+        history[lastDate || 'before-daily-reset'] = completedYesterday
+      }
+
+      const historyDates = Object.keys(history).sort()
+      while (historyDates.length > 90) {
+        delete history[historyDates.shift()!]
+      }
+
+      localStorage.setItem('daily-routine-completion-history', JSON.stringify(history))
+
+      const resetTasks = savedTasks.map(task => ({
+        ...task,
+        done: false,
+        repeat: task.repeat || 'daily',
+        days: task.days || [],
+      }))
+
+      localStorage.setItem('daily-routine-tasks', JSON.stringify(resetTasks))
+      localStorage.setItem('daily-routine-current-date', today)
+      return resetTasks
+    }
+
+    return savedTasks.map(task => ({
+      ...task,
+      repeat: task.repeat || 'daily',
+      days: task.days || [],
+    }))
   } catch {
-    return initialTasks
+    return initialTasks.map(task => ({ ...task, done: false }))
   }
-})
+}
+function App() {
+  const [tasks, setTasks] = useState<Task[]>(loadTasksForToday)
   const [newTask, setNewTask] = useState('')
 const [newNotes, setNewNotes] = useState('')
   const [newTime, setNewTime] = useState('09:00')
   const [newSection, setNewSection] = useState('Morning')
+  const [repeatType, setRepeatType] = useState<'daily' | 'weekly' | 'selected'>('daily')
+  const [selectedDays, setSelectedDays] = useState<number[]>([])
   const [showForm, setShowForm] = useState(false)
   const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
   const [theme, setTheme] = useState<Theme>(() => {
@@ -97,43 +160,66 @@ useEffect(() => {
   function openAddForm() {
     setEditingTaskId(null)
     setNewTask('')
-setNewNotes('')
+    setNewNotes('')
     setNewTime('09:00')
     setNewSection('Morning')
+    setRepeatType('daily')
+    setSelectedDays([])
     setShowForm(true)
   }
 
   function editTask(task: Task) {
     setEditingTaskId(task.id)
     setNewTask(task.title)
-setNewNotes(task.notes || '')
+    setNewNotes(task.notes || '')
     setNewTime(task.time)
     setNewSection(task.section)
+    setRepeatType(task.repeat || 'daily')
+    setSelectedDays(task.days || [])
     setShowForm(true)
   }
 
   function saveTask() {
     if (!newTask.trim()) return
 
+    if (repeatType !== 'daily' && selectedDays.length === 0) {
+      alert('Please select at least one day.')
+      return
+    }
+
+    const repeatSettings = {
+      repeat: repeatType,
+      days: repeatType === 'daily' ? [] : selectedDays,
+    }
+
     if (editingTaskId !== null) {
       setTasks(current =>
         current.map(task =>
           task.id === editingTaskId
-            ? { ...task, title: newTask.trim(), time: newTime, section: newSection, notes: newNotes.trim() }
+            ? {
+                ...task,
+                title: newTask.trim(),
+                time: newTime,
+                section: newSection,
+                notes: newNotes.trim(),
+                ...repeatSettings,
+              }
             : task
         )
       )
     } else {
       setTasks(current => [
         ...current,
-      {
-  id: Date.now(),
-  title: newTask.trim(),
-  time: newTime,
-  section: newSection,
-  done: false,
-  notes: newNotes.trim(),
-}, ])
+        {
+          id: Date.now(),
+          title: newTask.trim(),
+          time: newTime,
+          section: newSection,
+          done: false,
+          notes: newNotes.trim(),
+          ...repeatSettings,
+        },
+      ])
     }
 
     closeForm()
@@ -154,6 +240,8 @@ setNewNotes(task.notes || '')
     setNewNotes('')
     setNewTime('09:00')
     setNewSection('Morning')
+    setRepeatType('daily')
+    setSelectedDays([])
   }
 
   return (
@@ -253,6 +341,48 @@ setNewNotes(task.notes || '')
               </select>
             </label>
           </div>
+          <div className="repeat-settings">
+            <label>Repeat task</label>
+            <select
+              value={repeatType}
+              onChange={event =>
+                setRepeatType(event.target.value as 'daily' | 'weekly' | 'selected')
+              }
+            >
+              <option value="daily">Daily</option>
+              <option value="weekly">Weekly</option>
+              <option value="selected">Select days</option>
+            </select>
+
+            {repeatType !== 'daily' && (
+              <div className="repeat-days">
+                {[
+                  'Sunday',
+                  'Monday',
+                  'Tuesday',
+                  'Wednesday',
+                  'Thursday',
+                  'Friday',
+                  'Saturday',
+                ].map((day, index) => (
+                  <label key={day}>
+                    <input
+                      type="checkbox"
+                      checked={selectedDays.includes(index)}
+                      onChange={event =>
+                        setSelectedDays(current =>
+                          event.target.checked
+                            ? [...current, index]
+                            : current.filter(value => value !== index)
+                        )
+                      }
+                    />
+                    {day}
+                  </label>
+                ))}
+              </div>
+            )}
+          </div>
           <button className="save-button" onClick={saveTask}>
             {editingTaskId !== null ? 'Save changes 💜' : 'Save task 💜'}
           </button>
@@ -264,8 +394,14 @@ setNewNotes(task.notes || '')
 
       <div className="task-sections">
         {sections.map(section => {
+          const todayDay = new Date().getDay()
+
           const sectionTasks = tasks
             .filter(task => task.section === section.name)
+            .filter(task => {
+              if (!task.repeat || task.repeat === 'daily') return true
+              return (task.days || []).includes(todayDay)
+            })
             .sort((a, b) => a.time.localeCompare(b.time))
 
           if (!sectionTasks.length) return null
