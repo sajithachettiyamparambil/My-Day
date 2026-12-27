@@ -1,8 +1,7 @@
-
 {
-  "name": "My Day",
-  "short_name": "My Day",
-  "description": "Plan your day, pray, and make progress.",
+  "name": "Everyday Bloom",
+  "short_name": "Bloom",
+  "description": "Little habits, beautiful growth.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

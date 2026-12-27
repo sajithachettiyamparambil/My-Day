@@ -1,469 +1,449 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 
-type Theme = 'pastel' | 'smoky-blue' | 'dark'
-
-type Task = {
-  id: number
-  title: string
-  time: string
-  section: string
-  done: boolean
-  notes?: string
-  repeat?: 'daily' | 'weekly' | 'selected'
-  days?: number[]
+type Category = {
+  id: string
+  name: string
+  color: string
 }
-const initialTasks: Task[] = [
-  { id: 1, title: 'Wake up & make my bed', time: '06:00', section: 'Morning', done: true },
-  { id: 2, title: 'Morning prayer & reflection', time: '06:15', section: 'Morning', done: false },
-  { id: 3, title: 'Drink a glass of water', time: '06:30', section: 'Morning', done: false },
-  { id: 4, title: 'Prepare breakfast', time: '07:00', section: 'Morning', done: false },
-  { id: 5, title: 'Read & learn something new', time: '13:00', section: 'Afternoon', done: false },
-  { id: 6, title: 'Afternoon walk', time: '16:30', section: 'Evening', done: false },
-  { id: 7, title: 'Evening self-care', time: '19:00', section: 'Evening', done: false },
-  { id: 8, title: 'Plan tomorrow', time: '21:00', section: 'Night', done: false },
+
+type Activity = {
+  id: string
+  categoryId: string
+  name: string
+}
+
+type SavedChecks = Record<string, boolean>
+type Theme = 'rose' | 'lavender' | 'sage' | 'beige' | 'blue' | 'night'
+
+const themes: { id: Theme; name: string; icon: string }[] = [
+  { id: 'rose', name: 'Rose', icon: '🌸' },
+  { id: 'lavender', name: 'Lavender', icon: '💜' },
+  { id: 'sage', name: 'Sage', icon: '🌿' },
+  { id: 'beige', name: 'Beige', icon: '🤍' },
+  { id: 'blue', name: 'Soft Blue', icon: '🩵' },
+  { id: 'night', name: 'Night', icon: '🌙' },
 ]
 
-const sections = [
-  { name: 'Morning', icon: '🌅', subtitle: 'A beautiful start to your day' },
-  { name: 'Afternoon', icon: '☀️', subtitle: 'Keep your momentum going' },
-  { name: 'Evening', icon: '🌆', subtitle: 'Slow down and recharge' },
-  { name: 'Night', icon: '🌙', subtitle: 'End your day peacefully' },
+const defaultCategories: Category[] = [
+  { id: 'ibadah', name: 'Ibadah', color: '#d98b9d' },
+  { id: 'health', name: 'Health & Fitness', color: '#83b9a4' },
+  { id: 'home', name: 'Home & Household', color: '#d6ad79' },
+  { id: 'learning', name: 'Learning & Study', color: '#9c91c9' },
+  { id: 'personal', name: 'Personal Care', color: '#d49bbd' },
+  { id: 'family', name: 'Family', color: '#8ba9cf' },
 ]
 
-function getLocalDateKey() {
-  const date = new Date()
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${year}-${month}-${day}`
-}
-function loadTasksForToday(): Task[] {
+const defaultActivities: Activity[] = [
+  { id: 'a1', categoryId: 'ibadah', name: 'Fajr prayer' },
+  { id: 'a2', categoryId: 'ibadah', name: 'Dhuhr prayer' },
+  { id: 'a3', categoryId: 'ibadah', name: 'Asr prayer' },
+  { id: 'a4', categoryId: 'ibadah', name: 'Maghrib prayer' },
+  { id: 'a5', categoryId: 'ibadah', name: 'Isha prayer' },
+  { id: 'a6', categoryId: 'ibadah', name: 'Quran reading' },
+  { id: 'a7', categoryId: 'health', name: 'Drink enough water' },
+  { id: 'a8', categoryId: 'health', name: 'Exercise / walking' },
+  { id: 'a9', categoryId: 'health', name: 'Healthy food' },
+  { id: 'a10', categoryId: 'home', name: 'Kitchen cleaning' },
+  { id: 'a11', categoryId: 'home', name: 'Home cleaning' },
+  { id: 'a12', categoryId: 'learning', name: 'Study / learning' },
+  { id: 'a13', categoryId: 'personal', name: 'Skincare' },
+  { id: 'a14', categoryId: 'family', name: 'Family time' },
+]
+
+function readStorage<T>(key: string, fallback: T): T {
   try {
-    const today = getLocalDateKey()
-    const saved = localStorage.getItem('daily-routine-tasks')
-
-    if (!saved) {
-      localStorage.setItem('daily-routine-current-date', today)
-      return initialTasks.map(task => ({ ...task, done: false }))
-    }
-
-    const savedTasks = JSON.parse(saved) as Task[]
-    const lastDate = localStorage.getItem('daily-routine-current-date')
-
-    if (lastDate !== today) {
-      let history: Record<string, { id: number; title: string }[]> = {}
-
-      try {
-        history = JSON.parse(
-          localStorage.getItem('daily-routine-completion-history') || '{}'
-        )
-      } catch {
-        history = {}
-      }
-
-      const completedYesterday = savedTasks
-        .filter(task => task.done)
-        .map(task => ({ id: task.id, title: task.title }))
-
-      if (completedYesterday.length) {
-        history[lastDate || 'before-daily-reset'] = completedYesterday
-      }
-
-      const historyDates = Object.keys(history).sort()
-      while (historyDates.length > 90) {
-        delete history[historyDates.shift()!]
-      }
-
-      localStorage.setItem('daily-routine-completion-history', JSON.stringify(history))
-
-      const resetTasks = savedTasks.map(task => ({
-        ...task,
-        done: false,
-        repeat: task.repeat || 'daily',
-        days: task.days || [],
-      }))
-
-      localStorage.setItem('daily-routine-tasks', JSON.stringify(resetTasks))
-      localStorage.setItem('daily-routine-current-date', today)
-      return resetTasks
-    }
-
-    return savedTasks.map(task => ({
-      ...task,
-      repeat: task.repeat || 'daily',
-      days: task.days || [],
-    }))
+    const saved = localStorage.getItem(key)
+    return saved ? JSON.parse(saved) as T : fallback
   } catch {
-    return initialTasks.map(task => ({ ...task, done: false }))
+    return fallback
   }
 }
+
+function dateKey(year: number, month: number, day: number) {
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`
+}
+
 function App() {
-  const [tasks, setTasks] = useState<Task[]>(loadTasksForToday)
-  const [newTask, setNewTask] = useState('')
-const [newNotes, setNewNotes] = useState('')
-  const [newTime, setNewTime] = useState('09:00')
-  const [newSection, setNewSection] = useState('Morning')
-  const [repeatType, setRepeatType] = useState<'daily' | 'weekly' | 'selected'>('daily')
-  const [selectedDays, setSelectedDays] = useState<number[]>([])
-  const [showForm, setShowForm] = useState(false)
-  const [editingTaskId, setEditingTaskId] = useState<number | null>(null)
-  const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('my-day-theme')
-    return saved === 'pastel' || saved === 'dark' || saved === 'smoky-blue' ? saved : 'smoky-blue'
-  })
+  const [today, setToday] = useState(() => new Date())
+
+  const [categories, setCategories] = useState<Category[]>(() =>
+    readStorage('everyday-bloom-categories', defaultCategories)
+  )
+  const [activities, setActivities] = useState<Activity[]>(() =>
+    readStorage('everyday-bloom-activities', defaultActivities)
+  )
+  const [checks, setChecks] = useState<SavedChecks>(() =>
+    readStorage('everyday-bloom-checks', {})
+  )
+  const [periodDays, setPeriodDays] = useState<string[]>(() =>
+    readStorage('everyday-bloom-periods', [])
+  )
+  const [theme, setTheme] = useState<Theme>(() =>
+    readStorage('everyday-bloom-theme', 'rose')
+  )
+  const [year, setYear] = useState(today.getFullYear())
+  const [month, setMonth] = useState(today.getMonth())
+  const [periodMode, setPeriodMode] = useState(false)
+
+  const todayKey = dateKey(today.getFullYear(), today.getMonth(), today.getDate())
 
   useEffect(() => {
-    localStorage.setItem('my-day-theme', theme)
-  }, [theme])
-useEffect(() => {
-  localStorage.setItem('daily-routine-tasks', JSON.stringify(tasks))
-}, [tasks])
-  const completed = tasks.filter(task => task.done).length
-  const progress = tasks.length ? Math.round((completed / tasks.length) * 100) : 0
+    const timer = window.setInterval(() => setToday(new Date()), 60000)
+    return () => window.clearInterval(timer)
+  }, [])
 
-  const today = new Date().toLocaleDateString('en-US', {
-    weekday: 'long',
+  useEffect(() => {
+    localStorage.setItem('everyday-bloom-categories', JSON.stringify(categories))
+  }, [categories])
+
+  useEffect(() => {
+    localStorage.setItem('everyday-bloom-activities', JSON.stringify(activities))
+  }, [activities])
+
+  useEffect(() => {
+    localStorage.setItem('everyday-bloom-checks', JSON.stringify(checks))
+  }, [checks])
+
+  useEffect(() => {
+    localStorage.setItem('everyday-bloom-periods', JSON.stringify(periodDays))
+  }, [periodDays])
+
+  useEffect(() => {
+    localStorage.setItem('everyday-bloom-theme', JSON.stringify(theme))
+  }, [theme])
+
+  const daysInMonth = new Date(year, month + 1, 0).getDate()
+
+  const monthName = new Date(year, month).toLocaleDateString('en', {
     month: 'long',
-    day: 'numeric',
+    year: 'numeric',
   })
 
-   function toggleTask(id: number) {
-    const task = tasks.find(task => task.id === id)
+  const monthDays = useMemo(
+    () => Array.from({ length: daysInMonth }, (_, index) => index + 1),
+    [daysInMonth]
+  )
 
-    if (task && !task.done) {
-      const audioContext = new AudioContext()
-      const oscillator = audioContext.createOscillator()
-      const gain = audioContext.createGain()
+  const monthActivities = activities.filter(activity =>
+    categories.some(category => category.id === activity.categoryId)
+  )
 
-      oscillator.type = 'sine'
-      oscillator.frequency.setValueAtTime(1100, audioContext.currentTime)
-      gain.gain.setValueAtTime(0.12, audioContext.currentTime)
-      gain.gain.exponentialRampToValueAtTime(
-        0.001,
-        audioContext.currentTime + 0.12
-      )
+  const totalPossible = monthActivities.reduce((total, activity) => {
+    const category = categories.find(item => item.id === activity.categoryId)
+    const eligibleDays = monthDays.filter(day => {
+      const key = dateKey(year, month, day)
+      return !(category?.id === 'ibadah' && periodDays.includes(key))
+    })
+    return total + eligibleDays.length
+  }, 0)
 
-      oscillator.connect(gain)
-      gain.connect(audioContext.destination)
-      oscillator.start()
-      oscillator.stop(audioContext.currentTime + 0.12)
-      oscillator.onended = () => audioContext.close()
-    }
+  const completedCount = monthActivities.reduce((total, activity) => {
+    return total + monthDays.filter(day =>
+      checks[`${activity.id}_${dateKey(year, month, day)}`]
+    ).length
+  }, 0)
 
-    setTasks(current =>
-      current.map(task =>
-        task.id === id ? { ...task, done: !task.done } : task
+  const progress = totalPossible
+    ? Math.round((completedCount / totalPossible) * 100)
+    : 0
+
+  function changeMonth(direction: number) {
+    const next = new Date(year, month + direction, 1)
+    setYear(next.getFullYear())
+    setMonth(next.getMonth())
+  }
+
+  function toggleCheck(activity: Activity, day: number) {
+    const keyDate = dateKey(year, month, day)
+    if (keyDate !== todayKey) return
+
+    const key = `${activity.id}_${keyDate}`
+    setChecks(previous => ({
+      ...previous,
+      [key]: !previous[key],
+    }))
+  }
+
+  function togglePeriod(day: number) {
+    const key = dateKey(year, month, day)
+    if (key !== todayKey) return
+
+    setPeriodDays(previous =>
+      previous.includes(key)
+        ? previous.filter(item => item !== key)
+        : [...previous, key]
+    )
+  }
+
+  function addActivity(categoryId: string) {
+    const name = window.prompt('Enter the activity name:')
+    if (!name?.trim()) return
+
+    setActivities(previous => [
+      ...previous,
+      { id: `activity-${Date.now()}`, categoryId, name: name.trim() },
+    ])
+  }
+
+  function editActivity(activity: Activity) {
+    const name = window.prompt('Edit activity name:', activity.name)
+    if (!name?.trim()) return
+
+    setActivities(previous =>
+      previous.map(item =>
+        item.id === activity.id ? { ...item, name: name.trim() } : item
       )
     )
   }
-  function openAddForm() {
-    setEditingTaskId(null)
-    setNewTask('')
-    setNewNotes('')
-    setNewTime('09:00')
-    setNewSection('Morning')
-    setRepeatType('daily')
-    setSelectedDays([])
-    setShowForm(true)
+
+  function deleteActivity(activity: Activity) {
+    if (!window.confirm(`Delete "${activity.name}"?`)) return
+
+    setActivities(previous => previous.filter(item => item.id !== activity.id))
+
+    setChecks(previous => {
+      const updated = { ...previous }
+      Object.keys(updated).forEach(key => {
+        if (key.startsWith(`${activity.id}_`)) delete updated[key]
+      })
+      return updated
+    })
   }
 
-  function editTask(task: Task) {
-    setEditingTaskId(task.id)
-    setNewTask(task.title)
-    setNewNotes(task.notes || '')
-    setNewTime(task.time)
-    setNewSection(task.section)
-    setRepeatType(task.repeat || 'daily')
-    setSelectedDays(task.days || [])
-    setShowForm(true)
+  function addCategory() {
+    const name = window.prompt('Enter the new category name:')
+    if (!name?.trim()) return
+
+    setCategories(previous => [
+      ...previous,
+      { id: `category-${Date.now()}`, name: name.trim(), color: '#a99acb' },
+    ])
   }
 
-  function saveTask() {
-    if (!newTask.trim()) return
+  function editCategory(category: Category) {
+    const name = window.prompt('Edit category name:', category.name)
+    if (!name?.trim()) return
 
-    if (repeatType !== 'daily' && selectedDays.length === 0) {
-      alert('Please select at least one day.')
-      return
-    }
-
-    const repeatSettings = {
-      repeat: repeatType,
-      days: repeatType === 'daily' ? [] : selectedDays,
-    }
-
-    if (editingTaskId !== null) {
-      setTasks(current =>
-        current.map(task =>
-          task.id === editingTaskId
-            ? {
-                ...task,
-                title: newTask.trim(),
-                time: newTime,
-                section: newSection,
-                notes: newNotes.trim(),
-                ...repeatSettings,
-              }
-            : task
-        )
+    setCategories(previous =>
+      previous.map(item =>
+        item.id === category.id ? { ...item, name: name.trim() } : item
       )
-    } else {
-      setTasks(current => [
-        ...current,
-        {
-          id: Date.now(),
-          title: newTask.trim(),
-          time: newTime,
-          section: newSection,
-          done: false,
-          notes: newNotes.trim(),
-          ...repeatSettings,
-        },
-      ])
-    }
-
-    closeForm()
+    )
   }
 
-  function deleteTask(id: number) {
-    if (!window.confirm('Are you sure you want to delete this task?')) return
+  function deleteCategory(category: Category) {
+    if (!window.confirm(`Delete "${category.name}" and all its activities?`)) return
 
-    setTasks(current => current.filter(task => task.id !== id))
+    const removedIds = activities
+      .filter(item => item.categoryId === category.id)
+      .map(item => item.id)
 
-    if (editingTaskId === id) closeForm()
-  }
+    setCategories(previous => previous.filter(item => item.id !== category.id))
+    setActivities(previous => previous.filter(item => item.categoryId !== category.id))
 
-  function closeForm() {
-    setShowForm(false)
-    setEditingTaskId(null)
-    setNewTask('')
-    setNewNotes('')
-    setNewTime('09:00')
-    setNewSection('Morning')
-    setRepeatType('daily')
-    setSelectedDays([])
+    setChecks(previous => {
+      const updated = { ...previous }
+      Object.keys(updated).forEach(key => {
+        if (removedIds.some(id => key.startsWith(`${id}_`))) delete updated[key]
+      })
+      return updated
+    })
   }
 
   return (
-    <main className={`app theme-${theme}`}>
-      <div className="background-stars">✦　·　✧　　　✦　·　✧</div>
-
-      <header className="topbar">
+    <main className="app-shell" data-theme={theme}>
+      <header className="app-header">
         <div className="brand">
-          <span className="brand-icon">🌙</span>
-          <span>My Day</span>
+          <span className="brand-flower">✿</span>
+          <div>
+            <p className="eyebrow">MY LITTLE HABIT JOURNAL</p>
+            <h1>Everyday Bloom</h1>
+            <p className="tagline">Little habits, beautiful growth.</p>
+          </div>
         </div>
-        <span className="date-pill">📅 {today}</span>
-        <label className="theme-setting">
-          <span>Theme</span>
-          <select value={theme} onChange={event => setTheme(event.target.value as Theme)}>
-            <option value="pastel">Pastel</option>
-            <option value="smoky-blue">Smoky Blue</option>
-            <option value="dark">Dark</option>
+
+        <div className="theme-picker">
+          <label htmlFor="theme-choice">Theme</label>
+          <select
+            id="theme-choice"
+            value={theme}
+            onChange={event => setTheme(event.target.value as Theme)}
+          >
+            {themes.map(item => (
+              <option key={item.id} value={item.id}>
+                {item.icon} {item.name}
+              </option>
+            ))}
           </select>
-        </label>
+        </div>
       </header>
 
-      <section className="welcome">
-        <div className="welcome-text">
-          <span className="eyebrow">A FRESH NEW DAY ✨</span>
-          <h1>Make today<br />a little <span>magical.</span></h1>
-          <p>Small steps, lovely habits, and a happier you.</p>
+      <section className="summary-card">
+        <div>
+          <p className="summary-label">YOUR MONTHLY GROWTH</p>
+          <h2>{progress}%</h2>
+          <p className="summary-note">
+            {completedCount} activities completed this month
+          </p>
         </div>
-        <div className="moon-art">
-          <div className="moon">🌙</div>
-          <span className="moon-star star-one">✦</span>
-          <span className="moon-star star-two">✧</span>
-          <span className="moon-star star-three">·</span>
-          <span className="moon-cloud">☁️</span>
-        </div>
-      </section>
-
-      <section className="progress-card">
-        <div className="progress-heading">
-          <div>
-            <span className="eyebrow">YOUR DAILY PROGRESS</span>
-            <h2>You're doing lovely! 💜</h2>
-          </div>
-          <div className="progress-number">{progress}%</div>
-        </div>
+        <div className="progress-circle"><span>✿</span></div>
         <div className="progress-track">
           <div className="progress-fill" style={{ width: `${progress}%` }} />
         </div>
-        <div className="progress-footer">
-          <span>🌸 {completed} completed</span>
-          <span>{tasks.length - completed} left to go</span>
-        </div>
       </section>
 
-      <div className="section-heading">
-        <div>
-          <span className="eyebrow">YOUR LITTLE PLAN</span>
-          <h2>Today's tasks</h2>
+      <section className="tracker-section">
+        <div className="month-heading">
+          <div>
+            <p className="eyebrow">YOUR ACTIVITY CALENDAR</p>
+            <h2>{monthName}</h2>
+          </div>
+          <div className="month-buttons">
+            <button className="nav-button" onClick={() => changeMonth(-1)}>‹</button>
+            <button className="nav-button" onClick={() => changeMonth(1)}>›</button>
+          </div>
         </div>
-        <button className="add-button" onClick={openAddForm}>
-          ＋ Add task
-        </button>
-      </div>
 
-      {showForm && (
-        <section className="task-form">
-          <h3>{editingTaskId !== null ? '✏️ Edit your task' : '✨ Add a lovely task'}</h3>
-          <input
-            value={newTask}
-            onChange={event => setNewTask(event.target.value)}
-            placeholder="What would you like to do?"
-          />
-          <textarea
-            value={newNotes}
-            onChange={event => setNewNotes(event.target.value)}
-            placeholder="Add notes or details (optional)..."
-            rows={3}
-          />
-          <div className="form-row">
-            <label>
-              Time
-              <input
-                type="time"
-                value={newTime}
-                onChange={event => setNewTime(event.target.value)}
-              />
-            </label>
-            <label>
-              Part of day
-              <select
-                value={newSection}
-                onChange={event => setNewSection(event.target.value)}
-              >
-                {sections.map(section => (
-                  <option key={section.name}>{section.name}</option>
-                ))}
-              </select>
-            </label>
-          </div>
-          <div className="repeat-settings">
-            <label>Repeat task</label>
-            <select
-              value={repeatType}
-              onChange={event =>
-                setRepeatType(event.target.value as 'daily' | 'weekly' | 'selected')
-              }
-            >
-              <option value="daily">Daily</option>
-              <option value="weekly">Weekly</option>
-              <option value="selected">Select days</option>
-            </select>
+        <div className="period-tools">
+          <button
+            className={periodMode ? 'period-button active' : 'period-button'}
+            onClick={() => setPeriodMode(!periodMode)}
+            disabled={year !== today.getFullYear() || month !== today.getMonth()}
+          >
+            🔴 {periodMode ? 'Period marking ON' : 'Mark period today'}
+          </button>
+          <span className="period-help">
+            {periodMode
+              ? 'Tap an Ibadah cell to mark or unmark today.'
+              : 'Only today can be changed. Other dates are view-only.'}
+          </span>
+        </div>
 
-            {repeatType !== 'daily' && (
-              <div className="repeat-days">
-                {[
-                  'Sunday',
-                  'Monday',
-                  'Tuesday',
-                  'Wednesday',
-                  'Thursday',
-                  'Friday',
-                  'Saturday',
-                ].map((day, index) => (
-                  <label key={day}>
-                    <input
-                      type="checkbox"
-                      checked={selectedDays.includes(index)}
-                      onChange={event =>
-                        setSelectedDays(current =>
-                          event.target.checked
-                            ? [...current, index]
-                            : current.filter(value => value !== index)
+        <div className="table-scroll">
+          <table className="tracker-table">
+            <thead>
+              <tr>
+                <th className="activity-heading">ACTIVITIES</th>
+                {monthDays.map(day => {
+                  const key = dateKey(year, month, day)
+                  const isPeriod = periodDays.includes(key)
+                  const isToday = key === todayKey
+
+                  return (
+                    <th key={day}>
+                      <span
+                        className={`day-heading ${isPeriod ? 'period-day' : ''} ${isToday ? 'today-heading' : ''}`}
+                        title={isToday ? 'Today' : 'View only'}
+                      >
+                        {day}
+                        {isPeriod && <span className="period-dot" />}
+                      </span>
+                    </th>
+                  )
+                })}
+              </tr>
+            </thead>
+
+            {categories.map(category => {
+              const categoryActivities = monthActivities.filter(
+                activity => activity.categoryId === category.id
+              )
+
+              return (
+                <tbody key={category.id}>
+                  <tr className="category-row">
+                    <td colSpan={daysInMonth + 1}>
+                      <div className="category-heading">
+                        <span className="category-dot" style={{ backgroundColor: category.color }} />
+                        <strong>{category.name}</strong>
+                        <div className="category-actions">
+                          <button onClick={() => addActivity(category.id)}>+ Activity</button>
+                          <button onClick={() => editCategory(category)}>Edit</button>
+                          <button onClick={() => deleteCategory(category)}>Delete</button>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+
+                  {categoryActivities.map(activity => (
+                    <tr key={activity.id} className="activity-row">
+                      <td className="activity-name">
+                        <span>{activity.name}</span>
+                        <div className="activity-actions">
+                          <button onClick={() => editActivity(activity)}>✎</button>
+                          <button onClick={() => deleteActivity(activity)}>×</button>
+                        </div>
+                      </td>
+
+                      {monthDays.map(day => {
+                        const key = dateKey(year, month, day)
+                        const isToday = key === todayKey
+                        const isPeriod = category.id === 'ibadah' && periodDays.includes(key)
+                        const isDone = checks[`${activity.id}_${key}`]
+
+                        return (
+                          <td key={day}>
+                            {isPeriod ? (
+                              <button
+                                className="period-mark"
+                                disabled={!isToday || !periodMode}
+                                onClick={() => togglePeriod(day)}
+                                title="Period day"
+                              >
+                                ●
+                              </button>
+                            ) : (
+                              <button
+                                className={`check-cell ${isDone ? 'checked' : ''} ${!isToday ? 'locked' : ''}`}
+                                disabled={!isToday}
+                                onClick={() => {
+                                  if (periodMode && category.id === 'ibadah') {
+                                    togglePeriod(day)
+                                  } else if (!periodMode) {
+                                    toggleCheck(activity, day)
+                                  }
+                                }}
+                                aria-label={`${activity.name}, day ${day}`}
+                                title={isToday ? 'Today: tap to change' : 'View only'}
+                              >
+                                {isDone ? '✓' : ''}
+                              </button>
+                            )}
+                          </td>
                         )
-                      }
-                    />
-                    {day}
-                  </label>
-                ))}
-              </div>
-            )}
-          </div>
-          <button className="save-button" onClick={saveTask}>
-            {editingTaskId !== null ? 'Save changes 💜' : 'Save task 💜'}
-          </button>
-          <button className="cancel-button" onClick={closeForm}>
-            Cancel
-          </button>
-        </section>
-      )}
+                      })}
+                    </tr>
+                  ))}
 
-      <div className="task-sections">
-        {sections.map(section => {
-          const todayDay = new Date().getDay()
+                  {categoryActivities.length === 0 && (
+                    <tr>
+                      <td className="empty-category" colSpan={daysInMonth + 1}>
+                        No activities yet. Add your first activity.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              )
+            })}
+          </table>
+        </div>
 
-          const sectionTasks = tasks
-            .filter(task => task.section === section.name)
-            .filter(task => {
-              if (!task.repeat || task.repeat === 'daily') return true
-              return (task.days || []).includes(todayDay)
-            })
-            .sort((a, b) => a.time.localeCompare(b.time))
+        <div className="legend">
+          <span><i className="legend-check">✓</i> Completed</span>
+          <span><i className="legend-period">●</i> Period (Ibadah)</span>
+          <span>Only today's date is editable.</span>
+        </div>
 
-          if (!sectionTasks.length) return null
+        <button className="add-category-button" onClick={addCategory}>
+          + Add a new category
+        </button>
+      </section>
 
-          return (
-            <section className="task-section" key={section.name}>
-              <div className="task-section-title">
-                <div className="section-icon">{section.icon}</div>
-                <div>
-                  <h3>{section.name}</h3>
-                  <p>{section.subtitle}</p>
-                </div>
-                <span className="task-count">
-                  {sectionTasks.filter(task => task.done).length}/{sectionTasks.length}
-                </span>
-              </div>
-
-              <div className="task-list">
-                {sectionTasks.map(task => (
-                  <div className={`task-item ${task.done ? 'completed' : ''}`} key={task.id}>
-                    <button
-                      className={`check-button ${task.done ? 'checked' : ''}`}
-                      onClick={() => toggleTask(task.id)}
-                      aria-label={task.done ? 'Mark as not completed' : 'Mark as completed'}
-                    >
-                      {task.done ? '✓' : ''}
-                    </button>
-                    <div className="task-details">
-                      <span className="task-name">{task.title}</span>
-                      {task.notes && <span className="task-notes">{task.notes}</span>}
-                      <span className="task-time">◷ {task.time}</span>
-                    </div>
-                    {task.done && <span className="done-flower">🌸</span>}
-                    <div className="task-actions">
-                      <button
-                        className="edit-task-button"
-                        onClick={() => editTask(task)}
-                        aria-label={`Edit ${task.title}`}
-                        title="Edit task"
-                      >
-                        ✏️
-                      </button>
-                      <button
-                        className="delete-task-button"
-                        onClick={() => deleteTask(task.id)}
-                        aria-label={`Delete ${task.title}`}
-                        title="Delete task"
-                      >
-                        🗑️
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )
-        })}
-      </div>
-
-      <footer className="footer">
-        <span>Made with 💜 for your everyday magic</span>
-        <span>One day at a time ✨</span>
+      <footer className="app-footer">
+        <span>Made with care</span>
+        <span>✿</span>
+        <span>One little step at a time.</span>
       </footer>
     </main>
   )
